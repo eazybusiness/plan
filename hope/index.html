@@ -1,0 +1,237 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow">
+<title>Plan Hope · WhatsApp</title>
+<style>
+@font-face { font-family: "Archivo"; font-weight: 500; font-display: swap; src: url(/fonts/Archivo-500-latin.woff2) format("woff2"); }
+@font-face { font-family: "Archivo"; font-weight: 600; font-display: swap; src: url(/fonts/Archivo-600-latin.woff2) format("woff2"); }
+@font-face { font-family: "Archivo"; font-weight: 700; font-display: swap; src: url(/fonts/Archivo-700-latin.woff2) format("woff2"); }
+@font-face { font-family: "IBM Plex Mono"; font-weight: 400; font-display: swap; src: url(/fonts/IBMPlexMono-400-latin.woff2) format("woff2"); }
+/* Layout: resumen, cronograma con columna de tareas fija y scroll horizontal, lo que falta del cliente. */
+:root {
+  --bg: #f5f6f3; --surface: #ffffff; --fg: #1c211f; --muted: #66706b; --line: #dde1dc;
+  --nils: #1f6a63; --client: #b07a1c; --meta: #3f5fa8; --done: #2f7d46; --wait: #b4462f; --today: #b4462f;
+  --display: "Archivo", "Segoe UI", system-ui, sans-serif;
+  --body: "Archivo", "Segoe UI", system-ui, sans-serif;
+  --mono: "IBM Plex Mono", ui-monospace, Menlo, monospace;
+  --day: 30px; --label: 300px;
+  padding-top: env(safe-area-inset-top, 0px); padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+@media (prefers-color-scheme: dark) { :root {
+  --bg: #141816; --surface: #1c211f; --fg: #e8ece9; --muted: #9aa49f; --line: #2e3532;
+  --nils: #4fb3a8; --client: #e0aa4a; --meta: #8aa4e6; --done: #5cbf7a; --wait: #e8785f; --today: #e8785f;
+  color-scheme: dark } }
+body { margin: 0; background: var(--bg); color: var(--fg); font-family: var(--body); font-size: 15px; line-height: 1.5; }
+[hidden] { display: none !important; }
+.wrap { max-width: 1180px; margin: 0 auto; padding-inline: 16px; padding-block: 28px 48px; display: grid; gap: 28px; }
+header { display: grid; gap: 6px; }
+.brand { font-weight: 700; font-size: 15px; letter-spacing: .02em; color: var(--muted); }
+h1 { font-family: var(--display); font-weight: 700; font-size: clamp(26px, 4vw, 38px); line-height: 1.1; margin: 0; text-wrap: balance; }
+h2 { font-family: var(--display); font-weight: 600; font-size: 20px; margin: 0; }
+p { margin: 0; max-width: 68ch; }
+.muted { color: var(--muted); }
+.summary { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; }
+.tile { background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 14px 16px; display: grid; gap: 4px; min-width: 0; }
+.tile .k { font-size: 12px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); }
+.tile .v { font-size: 20px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.tile .s { font-size: 13px; color: var(--muted); }
+.legend { display: flex; flex-wrap: wrap; gap: 8px 18px; font-size: 13px; color: var(--muted); }
+.legend span { display: inline-flex; align-items: center; gap: 6px; }
+.sw { width: 14px; height: 8px; border-radius: 2px; display: inline-block; }
+.ganttbox { background: var(--surface); border: 1px solid var(--line); border-radius: 8px; overflow-x: auto; }
+.gantt { display: grid; grid-template-columns: var(--label) repeat(var(--cols), var(--day)); min-width: max-content; font-variant-numeric: tabular-nums; }
+.cell { border-bottom: 1px solid var(--line); min-height: 34px; position: relative; }
+.lab { position: sticky; left: 0; z-index: 2; background: var(--surface); border-right: 1px solid var(--line); padding: 7px 12px; font-size: 13.5px; display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.lab .t { min-width: 0; }
+.hd { font-family: var(--mono); font-size: 11px; color: var(--muted); text-align: center; padding-block: 6px; display: grid; align-content: center; line-height: 1.25; }
+.hd.lab { font-family: var(--body); font-size: 12px; text-transform: uppercase; letter-spacing: .06em; justify-content: flex-start; }
+.hd b { font-weight: 500; color: var(--fg); }
+.grp { grid-column: 1 / -1; position: sticky; left: 0; padding: 14px 12px 6px; font-weight: 600; font-size: 15px; border-bottom: 1px solid var(--line); background: var(--bg); }
+.grp small { font-weight: 400; color: var(--muted); font-size: 13px; margin-left: 8px; }
+.wk { background: color-mix(in srgb, var(--line) 35%, transparent); }
+.bar { position: absolute; top: 9px; bottom: 9px; border-radius: 3px; z-index: 1; }
+.bar.done { background-image: repeating-linear-gradient(135deg, transparent 0 5px, rgba(255,255,255,.28) 5px 7px); }
+.ms { position: absolute; top: 50%; left: 50%; width: 13px; height: 13px; transform: translate(-50%, -50%) rotate(45deg); background: var(--fg); z-index: 1; }
+.todayline { position: absolute; top: 0; bottom: 0; left: 50%; width: 2px; background: var(--today); z-index: 1; }
+.chip { font-size: 11px; font-weight: 600; padding: 2px 7px; border-radius: 999px; white-space: nowrap; border: 1px solid currentColor; }
+.chip.pendiente { color: var(--muted); }
+.chip.en_curso { color: var(--nils); }
+.chip.listo { color: var(--done); }
+.chip.esperando, .chip.solicitado { color: var(--wait); }
+.needs { display: grid; gap: 10px; }
+.needs ul { list-style: none; margin: 0; padding: 0; background: var(--surface); border: 1px solid var(--line); border-radius: 8px; }
+.needs li { display: grid; grid-template-columns: 1fr auto; gap: 4px 12px; padding: 11px 16px; border-bottom: 1px solid var(--line); align-items: center; }
+.needs li:last-child { border-bottom: 0; }
+.needs .w { font-size: 13px; color: var(--muted); grid-column: 1; }
+.needs .chip { grid-row: 1 / span 2; grid-column: 2; }
+footer { font-size: 13px; color: var(--muted); display: grid; gap: 6px; }
+@media (max-width: 640px) { :root { --label: 190px; --day: 26px; } .lab { font-size: 12.5px; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="brand" id="brand"></div>
+    <h1 id="title"></h1>
+    <p class="muted">Plan de trabajo con Nils Peters. Los días son días hábiles contados desde que los accesos y la información están completos. Los plazos se pausan mientras esperamos al equipo de la tienda o a Meta.</p>
+  </header>
+
+  <section class="summary" id="summary" aria-label="Resumen"></section>
+
+  <section style="display:grid;gap:12px">
+    <div style="display:flex;flex-wrap:wrap;justify-content:space-between;gap:10px;align-items:end">
+      <h2>Cronograma</h2>
+      <div class="legend">
+        <span><i class="sw" style="background:var(--nils)"></i>Nils</span>
+        <span><i class="sw" style="background:var(--client)"></i><span id="clientlabel"></span></span>
+        <span><i class="sw" style="background:var(--meta)"></i>Meta (revisiones)</span>
+        <span><i class="sw" style="background:var(--fg);transform:rotate(45deg);width:9px;height:9px"></i>Entrega</span>
+      </div>
+    </div>
+    <div class="ganttbox"><div class="gantt" id="gantt"></div></div>
+  </section>
+
+  <section class="needs">
+    <h2 id="needstitle"></h2>
+    <p class="muted">Cada punto desbloquea una parte del plan. Mientras falte, el plazo de esa parte está en pausa.</p>
+    <ul id="needs"></ul>
+  </section>
+
+  <footer>
+    <p id="footnote"></p>
+    <p id="updated"></p>
+  </footer>
+</div>
+
+<script>
+// ---- Datos de este proyecto (se actualizan en cada publicación) ----
+const STATE = {
+  brand: "Hope",
+  title: "Venta asistida por WhatsApp",
+  client: "Hope y su equipo",
+  updated: "2026-12-09",
+  accessComplete: null,   // "AAAA-MM-DD" cuando accesos e información estén completos; hasta entonces sin fechas
+  lastDay: 22,
+  tiles: [["Entrega Hito 1", 5, "Conexión y medición"], ["Entrega Hito 2", 10, "Asistente aprobado"], ["Asistente en vivo", 13, "Luego 14 días de ajustes"]],
+  footnote: "Hito 3: el asistente atiende a todos los clientes, con 14 días de ajustes."
+};
+
+// o: nils | client | meta ; from/to en días hábiles ; ms = entrega
+const PLAN = [
+  { group: "Hito 1", note: "conexión y medición", rows: [
+    { t: "Entrega de accesos e información", o: "client", from: 0, to: 0, s: "pendiente" },
+    { t: "WhatsApp oficial en el número, sin perder la app", o: "client", from: 1, to: 2, s: "pendiente" },
+    { t: "Registro del número en Meta", o: "meta", from: 1, to: 3, s: "pendiente" },
+    { t: "Conexión con Shopify: productos y pedidos", o: "nils", from: 1, to: 2, s: "pendiente" },
+    { t: "Revisión del píxel de Meta", o: "nils", from: 2, to: 3, s: "pendiente" },
+    { t: "Enlaces con seguimiento: QR, Instagram, web", o: "nils", from: 3, to: 3, s: "pendiente" },
+    { t: "Panel de ventas: chats, clics y ventas", o: "nils", from: 3, to: 5, s: "pendiente" },
+    { t: "Entrega Hito 1", ms: true, from: 5, to: 5, s: "pendiente" },
+    { t: "Revisión y aprobación del Hito 1", o: "client", from: 6, to: 7, s: "pendiente" }
+  ]},
+  { group: "Hito 2", note: "asistente de ventas", rows: [
+    { t: "30 preguntas reales con la respuesta esperada", o: "client", from: 1, to: 5, s: "pendiente" },
+    { t: "Base de conocimiento: sabores, tamaños, delivery, horario, pagos", o: "nils", from: 3, to: 6, s: "pendiente" },
+    { t: "Guía de venta: recomendar, ofrecer extras, cerrar el pedido", o: "nils", from: 4, to: 7, s: "pendiente" },
+    { t: "Asistente arma el pedido: tamaño, sabores y toppings", o: "nils", from: 5, to: 8, s: "pendiente" },
+    { t: "Delivery o retiro y enlace de pago de Shopify", o: "nils", from: 7, to: 8, s: "pendiente" },
+    { t: "Prueba de las 30 preguntas, cero precios inventados", o: "nils", from: 9, to: 9, s: "pendiente" },
+    { t: "Entrega Hito 2", ms: true, from: 10, to: 10, s: "pendiente" },
+    { t: "Revisión y aprobación del Hito 2", o: "client", from: 11, to: 12, s: "pendiente" }
+  ]},
+  { group: "Hito 3", note: "asistente en vivo", rows: [
+    { t: "Visto bueno para salir en vivo", o: "client", from: 13, to: 13, s: "pendiente" },
+    { t: "En vivo con todos los clientes", ms: true, from: 13, to: 13, s: "pendiente" },
+    { t: "14 días de ajustes con chats reales", o: "nils", from: 13, to: 22, s: "pendiente" }
+  ]}
+];
+
+const NEEDS = [
+  { t: "Aceptar la propuesta en Freelancer", w: "Para empezar", s: "esperando" },
+  { t: "Acceso a Shopify (colaborador)", w: "Para empezar (día 0)", s: "pendiente" },
+  { t: "Acceso al portafolio de Meta Business", w: "Para empezar (día 0)", s: "pendiente" },
+  { t: "Clave de API de Anthropic (Claude) de Hope", w: "Para empezar (día 0)", s: "pendiente" },
+  { t: "Número de WhatsApp y app de WhatsApp Business actualizada", w: "Días 1 a 2", s: "pendiente" },
+  { t: "Cuenta en 360dialog y método de pago en Meta", w: "Días 1 a 2", s: "pendiente" },
+  { t: "Preguntas frecuentes, sabores, delivery, horario y formas de pago", w: "Para empezar (día 0)", s: "pendiente" },
+  { t: "Chats de clientes exportados (si se puede)", w: "Antes del día 3", s: "pendiente" },
+  { t: "30 preguntas reales con la respuesta esperada", w: "Antes del día 5", s: "pendiente" }
+];
+
+// ---- Desde aquí igual para todos los proyectos ----
+const LABEL = { pendiente: "pendiente", en_curso: "en curso", listo: "listo", esperando: "esperando", solicitado: "solicitado" };
+const OWNER = { nils: "var(--nils)", client: "var(--client)", meta: "var(--meta)" };
+const MONTHS = ["ene","feb","mar","abr","may","jun","jul","ago","sep","oct","nov","dic"];
+function parseDate(s) { const [y,m,d] = s.split("-").map(Number); return new Date(y, m-1, d); }
+function workday(start, n) {
+  const d = new Date(start); let k = 0;
+  while (d.getDay() === 0 || d.getDay() === 6) d.setDate(d.getDate()+1);
+  while (k < n) { d.setDate(d.getDate()+1); if (d.getDay() !== 0 && d.getDay() !== 6) k++; }
+  return d;
+}
+function fmt(d) { return d.getDate() + " " + MONTHS[d.getMonth()]; }
+function el(tag, cls, text) { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
+
+document.getElementById("brand").textContent = STATE.brand;
+document.getElementById("title").textContent = STATE.title;
+document.getElementById("clientlabel").textContent = STATE.client;
+document.getElementById("needstitle").textContent = "Lo que necesitamos de " + STATE.brand;
+document.getElementById("footnote").textContent = STATE.footnote;
+
+const start = STATE.accessComplete ? parseDate(STATE.accessComplete) : null;
+const cols = STATE.lastDay + 1;
+const dates = start ? Array.from({length: cols}, (_, i) => workday(start, i)) : null;
+const today = new Date(); today.setHours(0,0,0,0);
+const todayIdx = dates ? dates.findIndex(d => d.getTime() === today.getTime()) : -1;
+const weekStart = i => dates ? dates[i].getDay() === 1 : i > 0 && i % 5 === 0;
+
+const all = PLAN.flatMap(g => g.rows).filter(r => !r.ms);
+const done = all.filter(r => r.s === "listo").length;
+const summary = document.getElementById("summary");
+const tiles = [["Inicio (día 0)", start ? fmt(start) : "pendiente", start ? "Accesos e información completos" : "Cuando lleguen accesos e información"]]
+  .concat(STATE.tiles.map(([k, d, s]) => [k, dates ? fmt(dates[d]) : "día " + d, s]))
+  .concat([["Avance", done + " de " + all.length, "Tareas terminadas"]]);
+for (const [k,v,s] of tiles) { const t = el("div","tile"); t.append(el("div","k",k), el("div","v",v), el("div","s",s)); summary.append(t); }
+
+const g = document.getElementById("gantt");
+g.style.setProperty("--cols", cols);
+g.append(el("div","cell hd lab","Tarea"));
+for (let i = 0; i < cols; i++) {
+  const h = el("div","cell hd" + (weekStart(i) ? " wk" : ""));
+  h.append(el("b", null, String(i)));
+  if (dates) h.append(el("span", null, dates[i].getDate() + "/" + (dates[i].getMonth()+1)));
+  g.append(h);
+}
+for (const grp of PLAN) {
+  const gh = el("div","grp", grp.group); gh.append(el("small", null, grp.note)); g.append(gh);
+  for (const r of grp.rows) {
+    const lab = el("div","cell lab"); lab.append(el("span","t",r.t));
+    if (!r.ms) lab.append(el("span","chip " + r.s, LABEL[r.s]));
+    g.append(lab);
+    for (let i = 0; i < cols; i++) {
+      const c = el("div","cell" + (weekStart(i) ? " wk" : ""));
+      if (i === r.from) {
+        if (r.ms) c.append(el("i","ms"));
+        else {
+          const bar = el("i","bar" + (r.s === "listo" ? " done" : ""));
+          bar.style.background = OWNER[r.o];
+          bar.style.left = "3px";
+          bar.style.width = "calc(" + (r.to - r.from + 1) + " * var(--day) - 6px)";
+          bar.title = r.t + " · día " + r.from + (r.to !== r.from ? "–" + r.to : "");
+          c.append(bar);
+        }
+      }
+      if (i === todayIdx) c.append(el("i","todayline"));
+      g.append(c);
+    }
+  }
+}
+const ul = document.getElementById("needs");
+for (const n of NEEDS) { const li = el("li"); li.append(el("span", null, n.t), el("span","chip " + n.s, LABEL[n.s]), el("span","w",n.w)); ul.append(li); }
+document.getElementById("updated").textContent = "Actualizado: " + fmt(parseDate(STATE.updated)) + " " + parseDate(STATE.updated).getFullYear();
+</script>
+</body>
+</html>
